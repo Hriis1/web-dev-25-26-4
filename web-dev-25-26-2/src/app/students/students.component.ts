@@ -7,7 +7,10 @@ import { MessageModule } from 'primeng/message';
 import { CommonModule } from '@angular/common';
 import { TableModule } from 'primeng/table';
 import { SelectModule } from 'primeng/select';
-import { ApiService, Student, University } from '../services/api.service';
+import { MultiSelectModule } from 'primeng/multiselect';
+import { FormsModule } from '@angular/forms';
+import { ApiService, Student, University, Subject } from '../services/api.service';
+
 
 @Component({
   selector: 'app-students',
@@ -21,6 +24,8 @@ import { ApiService, Student, University } from '../services/api.service';
     ReactiveFormsModule,
     TableModule,
     SelectModule,
+    FormsModule, 
+    MultiSelectModule
   ],
   templateUrl: './students.component.html',
   styleUrl: './students.component.scss',
@@ -33,6 +38,10 @@ export class StudentsComponent implements OnInit {
   error: string | null = null;
   editingStudent: Student | null = null;
 
+  subjects: Subject[] = [];
+  selectedStudent: Student | null = null;
+  selectedSubjectId: number | null = null;
+
   constructor(
     private fb: FormBuilder,
     private apiService: ApiService
@@ -42,13 +51,15 @@ export class StudentsComponent implements OnInit {
       firstName: ['', [Validators.required, Validators.minLength(2)]],
       middleName: [''],
       lastName: ['', [Validators.required, Validators.minLength(2)]],
-      universityId: ['', [Validators.required]]
+      universityId: ['', [Validators.required]],
+      subjects: [[]],  // ← add this
     });
   }
 
   ngOnInit() {
     this.loadStudents();
     this.loadUniversities();
+    this.loadSubjects(); 
   }
 
   loadStudents() {
@@ -82,21 +93,86 @@ export class StudentsComponent implements OnInit {
     });
   }
 
+  loadSubjects() {
+    this.apiService.getSubjects().subscribe({
+      next: (subjects) => {
+        this.subjects = subjects;
+      },
+      error: (err) => {
+        console.error('Failed to load subjects:', err);
+      }
+    });
+  }
+
+  //Helper to display subjects for a student in the table
+  getStudentSubjectsDisplay(student: Student): string {
+    if (!student.subjects || student.subjects.length === 0) {
+      return '-';
+    }
+    return student.subjects.map(s => s.name).join(', ');
+  }
+
+  startEnroll(student: Student) {
+    this.selectedStudent = student;
+    this.selectedSubjectId = null;
+  }
+
+  cancelEnroll() {
+    this.selectedStudent = null;
+    this.selectedSubjectId = null;
+  }
+
+  enrollSelectedSubject() {
+    if (!this.selectedStudent?.id || this.selectedSubjectId == null) return;
+
+    this.apiService.enrollStudentInSubject(this.selectedStudent.id, this.selectedSubjectId).subscribe({
+      next: (updatedStudent) => {
+        const index = this.students.findIndex(s => s.id === updatedStudent.id);
+        if (index !== -1) {
+          this.students[index] = updatedStudent;
+        }
+        this.cancelEnroll();
+      },
+      error: (err) => {
+        console.error('Failed to enroll student in subject:', err);
+      }
+    });
+  }
+
+  unenrollStudentFromSubject(student: Student, subject: Subject) {
+    if (!student.id || !subject.id) return;
+
+    this.apiService.unenrollStudentFromSubject(student.id, subject.id).subscribe({
+      next: (updatedStudent) => {
+        const index = this.students.findIndex(s => s.id === updatedStudent.id);
+        if (index !== -1) {
+          this.students[index] = updatedStudent;
+        }
+      },
+      error: (err) => {
+        console.error('Failed to unenroll student from subject:', err);
+      }
+    });
+  }
+  
+
   onSubmit() {
     if (this.registrationForm.valid) {
       this.loading = true;
       this.error = null;
       const formValue = this.registrationForm.value;
-      const studentData = {
+      const selectedSubjects: Subject[] = formValue.subjects || [];
+  
+      const studentData: any = {
         facultyNumber: formValue.facultyNumber,
         firstName: formValue.firstName,
         middleName: formValue.middleName || undefined,
         lastName: formValue.lastName,
-        universityId: formValue.universityId
+        universityId: formValue.universityId,
+        subjectIds: selectedSubjects.map(s => s.id)  // ← send ids only
       };
-
+  
       if (this.editingStudent?.id) {
-        // Update existing student
         this.apiService.updateStudent(this.editingStudent.id, studentData).subscribe({
           next: (updatedStudent) => {
             const index = this.students.findIndex(s => s.id === updatedStudent.id);
@@ -113,7 +189,6 @@ export class StudentsComponent implements OnInit {
           }
         });
       } else {
-        // Create new student
         this.apiService.createStudent(studentData).subscribe({
           next: (student) => {
             this.students.push(student);
@@ -130,7 +205,7 @@ export class StudentsComponent implements OnInit {
     } else {
       this.registrationForm.markAllAsTouched();
     }
-  }
+  }  
 
   editStudent(student: Student) {
     this.editingStudent = student;
@@ -139,11 +214,12 @@ export class StudentsComponent implements OnInit {
       firstName: student.firstName,
       middleName: student.middleName || '',
       lastName: student.lastName,
-      universityId: student.universityId || student.university?.id
+      universityId: student.universityId || student.university?.id,
+      subjects: student.subjects || []  // ← prefill
     });
-    // Scroll to form
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+  
 
   cancelEdit() {
     this.editingStudent = null;
@@ -186,5 +262,14 @@ export class StudentsComponent implements OnInit {
   getUniversityName(student: Student): string {
     return student.university?.name || 'N/A';
   }
+
+  getSubjectNames(student: any): string {
+    if (!student.subjects || student.subjects.length === 0) {
+      return '-';
+    }
+    return student.subjects.map((s: any) => s.name).join(', ');
+  }
+  
+  
 }
 

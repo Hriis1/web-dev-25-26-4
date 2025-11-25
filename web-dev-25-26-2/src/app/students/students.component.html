@@ -57,6 +57,10 @@
   .table-container {
     margin-top: 2rem;
     width: 100%;
+    height: 200px !important;
+  }
+  .displayTable {
+    height: 200px !important;
   }
 </style>
 
@@ -65,6 +69,9 @@
     <div style="margin-bottom: 1rem;">
       <a routerLink="/university" style="color: var(--p-primary-color); text-decoration: none;">
         → Manage Universities
+      </a>
+      <a routerLink="/subjects" style="color: var(--p-primary-color); text-decoration: none;">
+        → Manage Subjects
       </a>
     </div>
 
@@ -142,6 +149,18 @@
         </span>
       </div>
 
+      <div class="form-field">
+        <label for="subjects">Subjects</label>
+        <p-multiSelect
+          id="subjects"
+          [options]="subjects"
+          formControlName="subjects"
+          optionLabel="name"
+          placeholder="Select subjects"
+          [style]="{ width: '100%' }"
+        ></p-multiSelect>
+      </div>
+
       <div class="submit-button w-full" style="display: flex; gap: 0.5rem;">
         <p-button 
           type="submit" 
@@ -162,7 +181,7 @@
     </form>
 
     <div class="table-container">
-      <p-table 
+      <p-table class="displayTable"
         [value]="students" 
         [tableStyle]="{ 'min-width': '100%' }"
         [loading]="loading"
@@ -174,6 +193,7 @@
             <th>Middle Name</th>
             <th>Last Name</th>
             <th>University</th>
+            <th>Subjects</th>
             <th>Actions</th>
           </tr>
         </ng-template>
@@ -184,6 +204,9 @@
             <td>{{ student.middleName || '-' }}</td>
             <td>{{ student.lastName }}</td>
             <td>{{ getUniversityName(student) }}</td>
+            <td>
+              {{ getSubjectNames(student) }}
+            </td>
             <td>
               <div style="display: flex; gap: 0.5rem;">
                 <p-button
@@ -205,7 +228,7 @@
               </div>
             </td>
           </tr>
-        </ng-template>
+        </ng-template>        
         <ng-template pTemplate="emptymessage">
           <tr>
             <td colspan="6" style="text-align: center; padding: 2rem;">
